@@ -1,8 +1,9 @@
 const { connectors, sourceSummary, syncLogs, alerts, resyncSource } = require('../models/data');
-const { glpiGetCounts, solmanGetCounts, emailGetCounts } = require('../services/connectors');
+const { glpiGetCounts, glpiGetCountsMysql, solmanGetCounts, emailGetCounts } = require('../services/connectors');
 
 async function getConnectors(req, res) {
-  const glpi = await glpiGetCounts();
+  let glpi = await glpiGetCounts();
+  if (!glpi) glpi = await glpiGetCountsMysql();
   const sol = await solmanGetCounts();
   const mail = await emailGetCounts();
   let updated = [...connectors];
@@ -11,7 +12,7 @@ async function getConnectors(req, res) {
     const idx = updated.findIndex(c => c.name === name || c.name.includes(name));
     if (idx >= 0) {
       updated[idx] = {
-        ...updated[idx],
+        name: updated[idx].name,
         status: data.status || updated[idx].status,
         lastSync: data.lastSync || updated[idx].lastSync,
         successes: data.successes ?? updated[idx].successes,
@@ -26,7 +27,8 @@ async function getConnectors(req, res) {
 }
 
 async function getSourceSummary(req, res) {
-  const glpi = await glpiGetCounts();
+  let glpi = await glpiGetCounts();
+  if (!glpi) glpi = await glpiGetCountsMysql();
   const sol = await solmanGetCounts();
   const mail = await emailGetCounts();
   let updated = [...sourceSummary];
@@ -35,7 +37,7 @@ async function getSourceSummary(req, res) {
     const idx = updated.findIndex(s => s.name.toLowerCase() === name.toLowerCase());
     if (idx >= 0) {
       updated[idx] = {
-        ...updated[idx],
+        name: updated[idx].name,
         new: data.new ?? updated[idx].new,
         open: data.open ?? updated[idx].open,
         resolved: data.resolved ?? updated[idx].resolved,

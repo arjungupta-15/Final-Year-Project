@@ -6,96 +6,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Progress } from "@/components/ui/progress";
 import { CheckCircle, Clock, AlertTriangle, Bot, Database, MessageSquare, User, Zap, Brain, Target, TrendingUp, Activity, Shield, HardDrive, Wifi, Settings as SettingsIcon } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { getTickets, updateTicket } from "@/lib/api";
 
-// Smart automation mock data - tickets with intelligent routing
-const smartTickets = [
-  {
-    id: "TKT-001",
-    title: "VPN connection timeout issues",
-    description: "User unable to connect to company VPN, getting timeout errors",
-    priority: "High",
-    status: "Auto-Routed",
-    source: "GLPI",
-    department: "Network Team",
-    confidence: 95,
-    mlCategory: "Network Connectivity",
-    nlpKeywords: ["vpn", "timeout", "connection", "network"],
-    createdBy: "john.doe@company.com",
-    createdAt: "2024-01-15 10:30",
-    estimatedTime: "2 hours",
-    automationStatus: "Processed",
-    routingReason: "Keywords: VPN, timeout detected. Network category confidence: 95%"
-  },
-  {
-    id: "TKT-002", 
-    title: "Password reset for domain account",
-    description: "Employee forgot domain password, needs immediate reset",
-    priority: "Medium",
-    status: "Auto-Routed",
-    source: "Chatbot",
-    department: "IT Support",
-    confidence: 98,
-    mlCategory: "Account Management",
-    nlpKeywords: ["password", "reset", "domain", "account"],
-    createdBy: "jane.smith@company.com",
-    createdAt: "2024-01-15 09:15",
-    estimatedTime: "30 mins",
-    automationStatus: "Processed",
-    routingReason: "Standard password reset pattern detected. High confidence routing."
-  },
-  {
-    id: "TKT-003",
-    title: "Laptop hardware malfunction - screen flickering",
-    description: "Dell laptop screen flickering, possible hardware issue",
-    priority: "Medium",
-    status: "Auto-Routed",
-    source: "Manual",
-    department: "Hardware Team",
-    confidence: 87,
-    mlCategory: "Hardware Issue",
-    nlpKeywords: ["laptop", "screen", "flickering", "hardware"],
-    createdBy: "mike.johnson@company.com",
-    createdAt: "2024-01-15 08:45",
-    estimatedTime: "1.5 hours",
-    automationStatus: "Processed",
-    routingReason: "Hardware keywords detected. Screen issue pattern matched."
-  },
-  {
-    id: "TKT-004",
-    title: "Suspicious email attachment blocked",
-    description: "Security system blocked suspicious attachment, need investigation",
-    priority: "Critical",
-    status: "Auto-Routed",
-    source: "Solman",
-    department: "Security Team",
-    confidence: 99,
-    mlCategory: "Security Incident",
-    nlpKeywords: ["suspicious", "email", "attachment", "security"],
-    createdBy: "security.system@company.com",
-    createdAt: "2024-01-15 11:20",
-    estimatedTime: "3 hours",
-    automationStatus: "Processed",
-    routingReason: "Security threat detected. Immediate routing to security team."
-  },
-  {
-    id: "TKT-005",
-    title: "Software installation request - Adobe Creative Suite",
-    description: "Marketing team needs Adobe Creative Suite installed",
-    priority: "Low",
-    status: "Pending Review",
-    source: "GLPI",
-    department: "Software Team",
-    confidence: 75,
-    mlCategory: "Software Request",
-    nlpKeywords: ["software", "installation", "adobe", "creative"],
-    createdBy: "marketing@company.com",
-    createdAt: "2024-01-15 07:30",
-    estimatedTime: "1 hour",
-    automationStatus: "Low Confidence",
-    routingReason: "Software request detected but requires license verification."
-  }
-];
+// Real tickets will be loaded from backend
 
 const departments = [
   { name: "Network Team", icon: Wifi, color: "bg-blue-500", tickets: 12, active: 8 },
@@ -105,31 +19,44 @@ const departments = [
   { name: "Software Team", icon: SettingsIcon, color: "bg-orange-500", tickets: 10, active: 7 }
 ];
 
-const dataSources = [
-  { name: "GLPI", status: "Active", tickets: 25, lastSync: "2 mins ago", icon: Database },
-  { name: "Solman", status: "Active", tickets: 18, lastSync: "5 mins ago", icon: Database },
-  { name: "Chatbot", status: "Active", tickets: 32, lastSync: "1 min ago", icon: Bot },
-  { name: "Manual", status: "Active", tickets: 12, lastSync: "Just now", icon: MessageSquare }
-];
+const dataSourcesFromTickets = (tickets: any[]) => {
+  const groups: Record<string, number> = {};
+  tickets.forEach(t => { const s = t.source || 'Manual'; groups[s] = (groups[s] || 0) + 1; });
+  const now = new Date();
+  const hhmm = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+  return [
+    { name: 'GLPI', status: 'Active', tickets: groups['GLPI'] || 0, lastSync: `Today ${hhmm}`, icon: Database },
+    { name: 'Solman', status: 'Active', tickets: groups['Solman'] || 0, lastSync: `Today ${hhmm}`, icon: Database },
+    { name: 'Email', status: 'Active', tickets: groups['Email'] || 0, lastSync: `Today ${hhmm}`, icon: MessageSquare },
+    { name: 'Manual', status: 'Active', tickets: groups['Manual'] || 0, lastSync: `Today ${hhmm}`, icon: MessageSquare },
+  ];
+};
 
 export default function Manage() {
-  const [tickets, setTickets] = useState(smartTickets);
+  const [tickets, setTickets] = useState<any[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [filterDepartment, setFilterDepartment] = useState("All");
   const [filterSource, setFilterSource] = useState("All");
 
-  const updateTicketStatus = (ticketId: string, newStatus: string) => {
-    setTickets(prev => prev.map(ticket => 
-      ticket.id === ticketId 
-        ? { ...ticket, status: newStatus }
-        : ticket
-    ));
+  useEffect(() => {
+    (async () => {
+      const data = await getTickets({ role: 'it' });
+      setTickets(data);
+    })();
+  }, []);
+
+  const updateTicketStatus = async (ticketId: string, newStatus: string) => {
+    const updated = await updateTicket(ticketId, { status: newStatus });
+    if (updated) {
+      setTickets(prev => prev.map(t => t.id === ticketId ? updated : t));
+    }
   };
 
-  const filteredTickets = tickets.filter(ticket => {
+  const filteredTickets = tickets.filter((ticket: any) => {
     const matchesSearch = ticket.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
                          ticket.description.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesDepartment = filterDepartment === "All" || ticket.department === filterDepartment;
+    const dept = ticket.assignedTeam || 'IT Support';
+    const matchesDepartment = filterDepartment === "All" || dept === filterDepartment;
     const matchesSource = filterSource === "All" || ticket.source === filterSource;
     return matchesSearch && matchesDepartment && matchesSource;
   });
@@ -148,7 +75,7 @@ export default function Manage() {
     switch (source) {
       case "GLPI": return <Database className="h-4 w-4" />;
       case "Solman": return <Database className="h-4 w-4" />;
-      case "Chatbot": return <Bot className="h-4 w-4" />;
+      case "Email": return <MessageSquare className="h-4 w-4" />;
       case "Manual": return <MessageSquare className="h-4 w-4" />;
       default: return <Database className="h-4 w-4" />;
     }
@@ -178,7 +105,7 @@ export default function Manage() {
         <TabsContent value="dashboard" className="space-y-6">
           {/* Data Sources Overview */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            {dataSources.map((source) => {
+            {dataSourcesFromTickets(tickets).map((source) => {
               const IconComponent = source.icon;
               return (
                 <Card key={source.name} className="p-4">
@@ -248,47 +175,39 @@ export default function Manage() {
                         {getSourceIcon(ticket.source)}
                         <span className="text-sm">{ticket.source}</span>
                       </div>
-                      <Badge className="bg-blue-100 text-blue-800">{ticket.department}</Badge>
+                      <Badge className="bg-blue-100 text-blue-800">{ticket.assignedTeam || 'IT Support'}</Badge>
                     </div>
                     <h3 className="font-semibold text-lg mb-1">{ticket.title}</h3>
                     <p className="text-muted-foreground mb-2">{ticket.description}</p>
                     
                     {/* ML/NLP Information */}
-                    <div className="bg-gray-50 p-3 rounded mb-2">
-                      <div className="flex items-center gap-4 text-sm">
-                        <div className="flex items-center gap-1">
-                          <Brain className="h-4 w-4 text-purple-500" />
-                          <span>ML Category: <strong>{ticket.mlCategory}</strong></span>
+                    {ticket.category && (
+                      <div className="bg-gray-50 p-3 rounded mb-2">
+                        <div className="flex items-center gap-4 text-sm">
+                          <div className="flex items-center gap-1">
+                            <Brain className="h-4 w-4 text-purple-500" />
+                            <span>Category: <strong>{ticket.category}</strong></span>
+                          </div>
                         </div>
-                        <div className="flex items-center gap-1">
-                          <Target className="h-4 w-4 text-green-500" />
-                          <span className={getConfidenceColor(ticket.confidence)}>
-                            Confidence: <strong>{ticket.confidence}%</strong>
-                          </span>
-                        </div>
+                        {ticket.aiRouted && (
+                          <p className="text-xs text-muted-foreground mt-1">
+                            <strong>Routing:</strong> AI-Routed to {ticket.assignedTeam || 'IT'}
+                          </p>
+                        )}
                       </div>
-                      <p className="text-xs text-muted-foreground mt-1">
-                        <strong>Routing Logic:</strong> {ticket.routingReason}
-                      </p>
-                      <div className="flex gap-1 mt-2">
-                        {ticket.nlpKeywords.map(keyword => (
-                          <Badge key={keyword} variant="secondary" className="text-xs">{keyword}</Badge>
-                        ))}
-                      </div>
-                    </div>
+                    )}
 
                     <div className="flex items-center gap-4 text-sm text-muted-foreground">
-                      <span>Created by: {ticket.createdBy}</span>
-                      <span>Time: {ticket.createdAt}</span>
-                      <span>Est: {ticket.estimatedTime}</span>
+                      <span>Source: {ticket.source}</span>
+                      <span>Created: {new Date(ticket.createdAt).toLocaleString()}</span>
                     </div>
                   </div>
                   <div className="flex flex-col gap-2 ml-4">
-                    {ticket.status === "Auto-Routed" && (
+                    {ticket.status === "open" && (
                       <>
                         <Button 
                           size="sm" 
-                          onClick={() => updateTicketStatus(ticket.id, "In Progress")}
+                          onClick={() => updateTicketStatus(ticket.id, "in_progress")}
                           className="w-40"
                         >
                           Accept & Start
@@ -296,40 +215,31 @@ export default function Manage() {
                         <Button 
                           size="sm" 
                           variant="outline"
-                          onClick={() => updateTicketStatus(ticket.id, "Needs Review")}
+                          onClick={() => updateTicketStatus(ticket.id, "open")}
                           className="w-40"
                         >
                           Request Review
                         </Button>
                       </>
                     )}
-                    {ticket.status === "Pending Review" && (
+                    {ticket.status === "in_progress" && (
                       <>
                         <Button 
                           size="sm" 
-                          onClick={() => updateTicketStatus(ticket.id, "Auto-Routed")}
-                          className="w-40 bg-blue-600 hover:bg-blue-700"
+                          onClick={() => updateTicketStatus(ticket.id, "resolved")}
+                          className="w-40 bg-green-600 hover:bg-green-700"
                         >
-                          Approve Routing
+                          Mark Resolved
                         </Button>
                         <Button 
                           size="sm" 
                           variant="outline"
-                          onClick={() => updateTicketStatus(ticket.id, "Manual Review")}
+                          onClick={() => updateTicketStatus(ticket.id, "open")}
                           className="w-40"
                         >
-                          Manual Review
+                          Back to Queue
                         </Button>
                       </>
-                    )}
-                    {ticket.status === "In Progress" && (
-                      <Button 
-                        size="sm" 
-                        onClick={() => updateTicketStatus(ticket.id, "Resolved")}
-                        className="w-40 bg-green-600 hover:bg-green-700"
-                      >
-                        Mark Resolved
-                      </Button>
                     )}
                   </div>
                 </div>

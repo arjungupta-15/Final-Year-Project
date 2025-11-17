@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { MessageCircle, X, Send, Bot } from "lucide-react";
+import { MessageCircle, X, Send, Bot, BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import { sendGridsevaChat, createGridsevaTicket } from "@/lib/api";
 
 const suggestions = [
   "Reset password",
@@ -22,31 +23,47 @@ export const ChatBot = () => {
     },
   ]);
   const [input, setInput] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [sessionId] = useState(() => `chat-${Date.now()}`);
+  const gridsevaFE = (import.meta.env && import.meta.env.VITE_GRIDSEVA_FE_URL) || "http://localhost:3000";
 
-  const handleSend = () => {
-    if (!input.trim()) return;
-
-    const userMessage = {
-      id: messages.length + 1,
-      text: input,
-      sender: "user",
-    };
-
-    setMessages([...messages, userMessage]);
+  const handleSend = async () => {
+    if (!input.trim() || loading) return;
+    const userMessage = { id: Date.now(), text: input, sender: "user" };
+    setMessages((prev) => [...prev, userMessage]);
     setInput("");
-
-    // Simulate bot response
-    setTimeout(() => {
-      const botMessage = {
-        id: messages.length + 2,
-        text: "I understand your query. Let me help you with that. For immediate assistance, please check our Knowledge Base or create a ticket.",
-        sender: "bot",
-      };
+    setLoading(true);
+    try {
+      const bot = await sendGridsevaChat(userMessage.text, sessionId);
+      const botMessage = { id: Date.now() + 1, text: bot.content, sender: "bot", suggestions: bot.suggestions || [], kbArticles: bot.kbArticles || [] };
       setMessages((prev) => [...prev, botMessage]);
-    }, 1000);
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleSuggestionClick = (suggestion) => {
+    const lower = suggestion.toLowerCase();
+    if (lower.includes("create ticket")) {
+      const lastUser = [...messages].reverse().find((m) => m.sender === "user");
+      const desc = lastUser?.text || "general issue";
+      (async () => {
+        const res = await createGridsevaTicket("Chatbot Request", desc, "user-1");
+        const msg = res.success
+          ? `✅ Ticket created: ${res.ticketId}. I've routed it to the right team.`
+          : `❌ Couldn't create ticket right now. Please try again later.`;
+        setMessages((prev) => [...prev, { id: Date.now(), text: msg, sender: "bot" }]);
+      })();
+      return;
+    }
+    if (lower.includes("apply solution")) {
+      const lastBot = [...messages].reverse().find((m) => m.sender === "bot");
+      const msg = lastBot?.text?.includes("•")
+        ? "Please follow the listed steps above. If it still doesn't work, choose 'Create Ticket'."
+        : "I'll share steps once available. If you need, choose 'Create Ticket'.";
+      setMessages((prev) => [...prev, { id: Date.now(), text: msg, sender: "bot" }]);
+      return;
+    }
     setInput(suggestion);
   };
 
@@ -54,11 +71,11 @@ export const ChatBot = () => {
     <>
       {/* Chat Widget Button */}
       <Button
-        onClick={() => setIsOpen(!isOpen)}
+        onClick={() => window.open((import.meta.env && import.meta.env.VITE_GRIDSEVA_FE_URL) || "http://localhost:3000", "_blank")}
         className="fixed bottom-6 right-6 h-14 w-14 rounded-full shadow-lg hover:shadow-xl transition-all z-50"
         size="icon"
       >
-        {isOpen ? <X className="w-6 h-6" /> : <MessageCircle className="w-6 h-6" />}
+        <MessageCircle className="w-6 h-6" />
       </Button>
 
       {/* Chat Window */}
@@ -75,71 +92,11 @@ export const ChatBot = () => {
             </div>
           </div>
 
-          {/* Messages */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-4">
-            {messages.map((message) => (
-              <div
-                key={message.id}
-                className={cn(
-                  "flex",
-                  message.sender === "user" ? "justify-end" : "justify-start"
-                )}
-              >
-                <div
-                  className={cn(
-                    "max-w-[80%] rounded-2xl px-4 py-2",
-                    message.sender === "user"
-                      ? "bg-primary text-primary-foreground"
-                      : "bg-muted"
-                  )}
-                >
-                  {message.sender === "bot" && (
-                    <div className="flex items-center gap-2 mb-1">
-                      <Bot className="w-4 h-4" />
-                      <span className="text-xs font-medium">AI Assistant</span>
-                    </div>
-                  )}
-                  <p className="text-sm">{message.text}</p>
-                </div>
-              </div>
-            ))}
-
-            {/* Suggestions */}
-            {messages.length === 1 && (
-              <div className="space-y-2">
-                <p className="text-xs text-muted-foreground">Quick suggestions:</p>
-                <div className="flex flex-wrap gap-2">
-                  {suggestions.map((suggestion, index) => (
-                    <Button
-                      key={index}
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handleSuggestionClick(suggestion)}
-                      className="text-xs"
-                    >
-                      {suggestion}
-                    </Button>
-                  ))}
-                </div>
-              </div>
-            )}
+          <div className="flex-1">
+            <iframe src={gridsevaFE} className="w-full h-full border-0" />
           </div>
 
-          {/* Input */}
-          <div className="p-4 border-t border-border">
-            <div className="flex gap-2">
-              <Input
-                placeholder="Type your message..."
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyPress={(e) => e.key === "Enter" && handleSend()}
-                className="flex-1"
-              />
-              <Button onClick={handleSend} size="icon">
-                <Send className="w-4 h-4" />
-              </Button>
-            </div>
-          </div>
+          <div className="p-4 border-t border-border"></div>
         </Card>
       )}
     </>

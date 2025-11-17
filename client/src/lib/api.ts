@@ -171,13 +171,26 @@ const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
 // API Functions
 export const getTickets = async (params?: { role?: 'employee' | 'it'; userId?: string }): Promise<Ticket[]> => {
-  await delay(500);
-  const all = [...mockTickets];
-  if (params?.role === 'employee') {
-    const uid = params.userId || 'user-1';
-    return all.filter(t => t.userId === uid);
+  try {
+    const res = await fetch('http://localhost:3001/api/tickets');
+    if (res.ok) {
+      const all = (await res.json()) as Ticket[];
+      if (params?.role === 'employee') {
+        const uid = params.userId || 'user-1';
+        return all.filter(t => t.userId === uid);
+      }
+      return all;
+    }
+    throw new Error('fallback');
+  } catch {
+    await delay(500);
+    const all = [...mockTickets];
+    if (params?.role === 'employee') {
+      const uid = params.userId || 'user-1';
+      return all.filter(t => t.userId === uid);
+    }
+    return all;
   }
-  return all;
 };
 
 export const getTicketById = async (id: string): Promise<Ticket | null> => {
@@ -381,6 +394,36 @@ export const resyncConnector = async (source: 'GLPI' | 'Solman' | 'Email'): Prom
   }
 };
 
+export const ingestGlpi = async (): Promise<{ success: boolean }> => {
+  try {
+    const res = await fetch('http://localhost:3001/api/ingest/glpi', { method: 'POST' });
+    if (res.ok) return await res.json();
+    const resDb = await fetch('http://localhost:3001/api/ingest/glpi-db', { method: 'POST' });
+    if (resDb.ok) return await resDb.json();
+  } catch {
+    try {
+      const resDb = await fetch('http://localhost:3001/api/ingest/glpi-db', { method: 'POST' });
+      if (resDb.ok) return await resDb.json();
+    } catch {}
+    return { success: false };
+  }
+};
+
+export const updateTicket = async (id: string, patch: Partial<Ticket>): Promise<Ticket | null> => {
+  try {
+    const res = await fetch(`http://localhost:3001/api/tickets/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch),
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return (data?.ticket as Ticket) || null;
+  } catch {
+    return null;
+  }
+};
+
 import { retryWithBackoff } from '@/lib/utils';
 export const retryAlert = async (source: 'GLPI' | 'Solman' | 'Email'): Promise<{ success: boolean }> => {
   try {
@@ -458,6 +501,83 @@ export const sendChatMessage = async (message: string, history: ChatMessage[]): 
     suggestions,
     kbArticles
   };
+};
+
+const GRIDSEVA_API = (import.meta as any)?.env?.VITE_GRIDSEVA_API_URL || 'http://localhost:5000/api';
+const GRIDSEVA_AI = (import.meta as any)?.env?.VITE_GRIDSEVA_AI_URL || 'http://localhost:5001';
+
+export const sendGridsevaChat = async (message: string, sessionId: string): Promise<ChatMessage> => {
+  try {
+    const res = await fetch(`${GRIDSEVA_API}/chat/message`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message, sessionId }),
+    });
+    const data = await res.json();
+    const suggestions: string[] = data.autoResolvable
+      ? ['Apply solution', 'Create Ticket']
+      : ['Create Ticket', 'Ask another question'];
+    let content = String(data.response || '');
+    if (Array.isArray(data.solution) && data.solution.length) {
+      const steps = data.solution.map((s: string, i: number) => `• ${s}`).join('\n');
+      content = `${content}\n\n${steps}`;
+    }
+    return {
+      id: Date.now().toString(),
+      content,
+      sender: 'bot',
+      timestamp: new Date().toISOString(),
+      suggestions,
+      kbArticles: [],
+    };
+  } catch {
+    try {
+      const res2 = await fetch(`${GRIDSEVA_AI}/ai/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message, sessionId }),
+      });
+      const data2 = await res2.json();
+      const suggestions2: string[] = data2.autoResolvable ? ['Apply solution', 'Create Ticket'] : ['Create Ticket', 'Ask another question'];
+      let content2 = String(data2.response || '');
+      const steps2 = Array.isArray(data2.solution) ? data2.solution : [];
+      if (steps2.length) {
+        content2 = `${content2}\n\n${steps2.map((s: string) => `• ${s}`).join('\n')}`;
+      }
+      return {
+        id: Date.now().toString(),
+        content: content2,
+        sender: 'bot',
+        timestamp: new Date().toISOString(),
+        suggestions: suggestions2,
+        kbArticles: [],
+      };
+    } catch {
+      return {
+        id: Date.now().toString(),
+        content: 'Service unavailable. Please try again later.',
+        sender: 'bot',
+        timestamp: new Date().toISOString(),
+        suggestions: ['Retry', 'Create Ticket'],
+        kbArticles: [],
+      };
+    }
+  }
+};
+
+export const createGridsevaTicket = async (subject: string, description: string, userId?: string, userEmail?: string): Promise<{ success: boolean; ticketId?: string }> => {
+  try {
+    const res = await fetch(`${GRIDSEVA_API}/tickets`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ subject, description, userId, userEmail }),
+    });
+    if (!res.ok) throw new Error('Failed');
+    const data = await res.json();
+    return { success: true, ticketId: data?.ticket?.ticketId };
+  } catch {
+    return { success: false };
+  }
 };
 
 export const syncIngestion = async (): Promise<{ success: boolean; newTickets: number }> => {

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -18,79 +18,46 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Search, Filter } from "lucide-react";
-
-const tickets = [
-  {
-    id: "TKT-1089",
-    title: "Cannot access VPN",
-    category: "VPN",
-    status: "In Progress",
-    priority: "High",
-    assignee: "IT Team A",
-    created: "2024-01-15",
-  },
-  {
-    id: "TKT-1088",
-    title: "Password reset request",
-    category: "Password",
-    status: "Open",
-    priority: "Medium",
-    assignee: "IT Team B",
-    created: "2024-01-15",
-  },
-  {
-    id: "TKT-1087",
-    title: "Software installation - Adobe CC",
-    category: "Software",
-    status: "Resolved",
-    priority: "Low",
-    assignee: "IT Team A",
-    created: "2024-01-14",
-  },
-  {
-    id: "TKT-1086",
-    title: "Network connectivity issues",
-    category: "Network",
-    status: "Open",
-    priority: "Critical",
-    assignee: "IT Team C",
-    created: "2024-01-14",
-  },
-  {
-    id: "TKT-1085",
-    title: "Laptop hardware replacement",
-    category: "Hardware",
-    status: "Closed",
-    priority: "Medium",
-    assignee: "IT Team B",
-    created: "2024-01-13",
-  },
-];
-
-const getPriorityColor = (priority) => {
-  const colors = {
-    Critical: "bg-destructive/10 text-destructive border-destructive/20",
-    High: "bg-warning/10 text-warning border-warning/20",
-    Medium: "bg-primary/10 text-primary border-primary/20",
-    Low: "bg-success/10 text-success border-success/20",
-  };
-  return colors[priority] || colors.Low;
-};
-
-const getStatusColor = (status) => {
-  const colors = {
-    Open: "bg-primary/10 text-primary border-primary/20",
-    "In Progress": "bg-warning/10 text-warning border-warning/20",
-    Resolved: "bg-success/10 text-success border-success/20",
-    Closed: "bg-muted text-muted-foreground border-border",
-  };
-  return colors[status] || colors.Open;
-};
+import { Search, Filter, Bot } from "lucide-react";
+import { getTickets } from "@/lib/api";
 
 export default function MyTickets() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [priorityFilter, setPriorityFilter] = useState("all");
+  const [tickets, setTickets] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const data = await getTickets();
+        setTickets(data);
+      } finally {
+        setLoading(false);
+      }
+    };
+    load();
+  }, []);
+
+const getPriorityColor = (priority) => {
+  const colors = {
+    critical: "bg-destructive/10 text-destructive border-destructive/20",
+    high: "bg-warning/10 text-warning border-warning/20",
+    medium: "bg-primary/10 text-primary border-primary/20",
+    low: "bg-success/10 text-success border-success/20",
+  };
+  return colors[priority?.toLowerCase()] || colors.low;
+};
+
+const getStatusColor = (status) => {
+  const colors = {
+    open: "bg-primary/10 text-primary border-primary/20",
+    in_progress: "bg-warning/10 text-warning border-warning/20",
+    resolved: "bg-success/10 text-success border-success/20",
+    closed: "bg-muted text-muted-foreground border-border",
+  };
+  return colors[status?.toLowerCase()] || colors.open;
+};
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -151,35 +118,44 @@ export default function MyTickets() {
                 <TableHead className="font-semibold">Actions</TableHead>
               </TableRow>
             </TableHeader>
-            <TableBody>
-              {tickets.map((ticket) => (
-                <TableRow key={ticket.id} className="hover:bg-accent/50">
-                  <TableCell className="font-mono text-sm">{ticket.id}</TableCell>
-                  <TableCell className="font-medium">{ticket.title}</TableCell>
-                  <TableCell>{ticket.category}</TableCell>
-                  <TableCell>
-                    <Badge variant="outline" className={getStatusColor(ticket.status)}>
-                      {ticket.status}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant="outline" className={getPriorityColor(ticket.priority)}>
-                      {ticket.priority}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>{ticket.assignee}</TableCell>
-                  <TableCell>{ticket.created}</TableCell>
-                  <TableCell>
-                    <Button variant="ghost" size="sm">
-                      View
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      </Card>
-    </div>
+          <TableBody>
+            {loading ? (
+              <TableRow>
+                <TableCell colSpan={8} className="text-center text-muted-foreground">Loading...</TableCell>
+              </TableRow>
+            ) : (
+              tickets
+                .filter(t => statusFilter === 'all' || t.status.replace('_', '-') === statusFilter)
+                .filter(t => priorityFilter === 'all' || t.priority.toLowerCase() === priorityFilter)
+                .map((ticket) => (
+              <TableRow key={ticket.id} className="hover:bg-accent/50">
+                <TableCell className="font-mono text-sm">{ticket.id}</TableCell>
+                <TableCell className="font-medium">{ticket.title}</TableCell>
+                <TableCell>{ticket.category}</TableCell>
+                <TableCell>
+                  <Badge variant="outline" className={getStatusColor(ticket.status)}>
+                    {ticket.status.replace('_', ' ')}
+                  </Badge>
+                </TableCell>
+                <TableCell>
+                  <Badge variant="outline" className={getPriorityColor(ticket.priority)}>
+                    {ticket.priority}
+                  </Badge>
+                </TableCell>
+                <TableCell>{ticket.assignedTeam}</TableCell>
+                <TableCell>{new Date(ticket.createdAt).toLocaleDateString()}</TableCell>
+                <TableCell>
+                  {ticket.aiRouted && (
+                    <Badge className="flex items-center gap-1"><Bot className="h-3 w-3" /> AI-Routed</Badge>
+                  )}
+                </TableCell>
+              </TableRow>
+            ))
+            )}
+          </TableBody>
+        </Table>
+      </div>
+    </Card>
+  </div>
   );
 }

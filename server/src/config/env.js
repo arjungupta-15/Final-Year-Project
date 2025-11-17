@@ -18,4 +18,11 @@ module.exports = {
     user: process.env.IMAP_USER,
     pass: process.env.IMAP_PASS,
   },
+  mysql: {
+    host: process.env.MYSQL_HOST || 'localhost',
+    port: Number(process.env.MYSQL_PORT || 3308),
+    user: process.env.MYSQL_USER || 'glpi',
+    pass: process.env.MYSQL_PASS || 'glpi',
+    db: process.env.MYSQL_DB || 'glpidb',
+  },
 };

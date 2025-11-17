@@ -1,9 +1,11 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Separator } from "@/components/ui/separator";
+import { getConnectorHealth, getSourceSummary, getSyncHistory, getIngestionAlerts, resyncConnector, retryAlert } from "@/lib/api";
+import { toast } from "@/components/ui/sonner";
 
 const statusColors = {
   online: "bg-green-600",
@@ -11,7 +13,7 @@ const statusColors = {
   degraded: "bg-yellow-500",
 };
 
-function ConnectorCard({ name, status, lastSync, successes, failures }) {
+function ConnectorCard({ name, status, lastSync, successes, failures, onResync }) {
   const color = statusColors[status] || "bg-gray-500";
   return (
     <Card className="p-4 flex flex-col gap-2">
@@ -34,7 +36,7 @@ function ConnectorCard({ name, status, lastSync, successes, failures }) {
           <div className="font-medium">{failures}</div>
         </div>
         <div className="flex items-center gap-2">
-          <Button size="sm">Re-sync</Button>
+          <Button size="sm" onClick={onResync}>Re-sync</Button>
           <Button size="sm" variant="secondary">View logs</Button>
         </div>
       </div>
@@ -132,50 +134,87 @@ function IngestionAlerts({ alerts }) {
 }
 
 export default function IngestionDashboard() {
-  const connectors = [
-    { name: "GLPI", status: "online", lastSync: "Today 10:12", successes: 154, failures: 2 },
-    { name: "SAP Solman", status: "degraded", lastSync: "Today 09:55", successes: 89, failures: 7 },
-    { name: "Email (IMAP)", status: "online", lastSync: "Today 10:20", successes: 231, failures: 1 },
-  ];
+  const [connectors, setConnectors] = useState([]);
+  const [sourceSummary, setSourceSummary] = useState([]);
+  const [syncRows, setSyncRows] = useState([]);
+  const [alerts, setAlerts] = useState([]);
+  const [loading, setLoading] = useState(true);
 
-  const sourceSummary = [
-    { name: "GLPI", new: 18, open: 120, resolved: 45, queue: 7 },
-    { name: "Solman", new: 11, open: 86, resolved: 34, queue: 12 },
-    { name: "Email", new: 27, open: 73, resolved: 29, queue: 5 },
-  ];
+  const loadAll = async () => {
+    setLoading(true);
+    try {
+      const [c, s, h, a] = await Promise.all([
+        getConnectorHealth(),
+        getSourceSummary(),
+        getSyncHistory(),
+        getIngestionAlerts(),
+      ]);
+      setConnectors(c);
+      setSourceSummary(s);
+      setSyncRows(h);
+      setAlerts(a);
+    } finally {
+      setLoading(false);
+    }
+  };
 
-  const syncRows = [
-    { time: "10:20", source: "Email", items: 32, status: "online", duration: "3.4s" },
-    { time: "10:12", source: "GLPI", items: 21, status: "online", duration: "2.1s" },
-    { time: "09:55", source: "Solman", items: 17, status: "degraded", duration: "7.8s" },
-    { time: "09:35", source: "Email", items: 28, status: "online", duration: "3.2s" },
-  ];
-
-  const alerts = [
-    { source: "Solman", level: "warning", message: "API rate limited – retries scheduled" },
-  ];
+  useEffect(() => {
+    loadAll();
+    const id = setInterval(loadAll, 60000);
+    return () => clearInterval(id);
+  }, []);
 
   return (
     <div className="space-y-6">
       <div>
         <h2 className="text-xl font-semibold">Ingestion Dashboard</h2>
         <p className="text-sm text-muted-foreground">GLPI, Solman, aur Email connectors ki health, queues aur sync activity.</p>
+        <div className="mt-3 flex gap-2">
+          <Button size="sm" onClick={async () => { await ingestGlpi(); await loadAll(); }}>Pull Tickets (GLPI)</Button>
+          <Button size="sm" variant="secondary" onClick={loadAll}>Refresh Panels</Button>
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {connectors.map((c) => (
-          <ConnectorCard key={c.name} {...c} />
-        ))}
-      </div>
+      {loading ? (
+        <div className="text-sm text-muted-foreground">Loading connectors...</div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {connectors.map((c) => (
+            <ConnectorCard
+              key={c.name}
+              {...c}
+              onResync={async () => {
+                const res = await resyncConnector(c.name.includes("Email") ? "Email" : c.name.includes("SAP") ? "Solman" : "GLPI");
+                if (res?.success) {
+                  toast(`Resync triggered for ${c.name}`);
+                  await loadAll();
+                }
+              }}
+            />
+          ))}
+        </div>
+      )}
 
-      <SourceSummary items={sourceSummary} />
+      {loading ? (
+        <Card className="p-4"><div className="text-sm text-muted-foreground">Loading summary...</div></Card>
+      ) : (
+        <SourceSummary items={sourceSummary} />
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <div className="lg:col-span-2">
-          <SyncHistoryTable rows={syncRows} />
+          {loading ? (
+            <Card className="p-4"><div className="text-sm text-muted-foreground">Loading history...</div></Card>
+          ) : (
+            <SyncHistoryTable rows={syncRows} />
+          )}
         </div>
         <div className="lg:col-span-1">
-          <IngestionAlerts alerts={alerts} />
+          {loading ? (
+            <Card className="p-4"><div className="text-sm text-muted-foreground">Loading alerts...</div></Card>
+          ) : (
+            <IngestionAlerts alerts={alerts} />
+          )}
         </div>
       </div>
     </div>

@@ -1,0 +1,79 @@
+{
+  "tickets": [
+    {
+      "id": "5",
+      "title": "server facing more problem",
+      "description": "<p>ok ok</p>",
+      "category": "other",
+      "priority": "medium",
+      "status": "in_progress",
+      "source": "GLPI",
+      "assignedTeam": "IT Support",
+      "aiRouted": true,
+      "aiClassified": true,
+      "createdAt": "2025-11-17T03:37:46.000Z",
+      "updatedAt": "2025-11-17T03:37:46.000Z",
+      "userId": "2"
+    },
+    {
+      "id": "4",
+      "title": "projecct setup problem",
+      "description": "<p>not work properly</p>",
+      "category": "other",
+      "priority": "medium",
+      "status": "in_progress",
+      "source": "GLPI",
+      "assignedTeam": "IT Support",
+      "aiRouted": true,
+      "aiClassified": true,
+      "createdAt": "2025-11-17T03:33:40.000Z",
+      "updatedAt": "2025-11-17T03:33:40.000Z",
+      "userId": "2"
+    },
+    {
+      "id": "3",
+      "title": "RAOUTING PROblm",
+      "description": "<p>not working properly</p>",
+      "category": "other",
+      "priority": "medium",
+      "status": "in_progress",
+      "source": "GLPI",
+      "assignedTeam": "IT Support",
+      "aiRouted": true,
+      "aiClassified": true,
+      "createdAt": "2025-11-17T03:33:03.000Z",
+      "updatedAt": "2025-11-17T03:33:03.000Z",
+      "userId": "2"
+    },
+    {
+      "id": "2",
+      "title": "data not share",
+      "description": "<p>jakhakjshakj</p>",
+      "category": "other",
+      "priority": "medium",
+      "status": "in_progress",
+      "source": "GLPI",
+      "assignedTeam": "IT Support",
+      "aiRouted": true,
+      "aiClassified": true,
+      "createdAt": "2025-11-17T02:48:18.000Z",
+      "updatedAt": "2025-11-17T02:48:18.000Z",
+      "userId": "2"
+    },
+    {
+      "id": "1",
+      "title": "Problem ka short title (Ex: “Laptop not working”)",
+      "description": "<p>Detailed issue description</p>",
+      "category": "other",
+      "priority": "medium",
+      "status": "in_progress",
+      "source": "GLPI",
+      "assignedTeam": "IT Support",
+      "aiRouted": true,
+      "aiClassified": true,
+      "createdAt": "2025-11-17T01:10:22.000Z",
+      "updatedAt": "2025-11-17T01:10:22.000Z",
+      "userId": "2"
+    }
+  ]
+}

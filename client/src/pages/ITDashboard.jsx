@@ -54,26 +54,36 @@ const chartConfig = {
   },
 };
 
-// Generate mock trend data for the last 7 days
 const generateTrendData = (tickets) => {
-  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  return days.map((day, index) => ({
-    day,
-    open: Math.floor(Math.random() * 20) + 5,
-    resolved: Math.floor(Math.random() * 15) + 8,
-    inProgress: Math.floor(Math.random() * 10) + 3,
-    aiRouted: Math.floor(Math.random() * 12) + 6,
-  }));
+  const now = new Date();
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(now);
+    d.setDate(now.getDate() - (6 - i));
+    return d;
+  });
+  return days.map((d) => {
+    const label = d.toLocaleDateString(undefined, { weekday: 'short' });
+    const dayTickets = tickets.filter((t) => {
+      const created = t.createdAt ? new Date(t.createdAt) : null;
+      if (!created) return false;
+      return created.getFullYear() === d.getFullYear() && created.getMonth() === d.getMonth() && created.getDate() === d.getDate();
+    });
+    const open = dayTickets.filter((t) => t.status === 'open').length;
+    const resolved = dayTickets.filter((t) => t.status === 'resolved').length;
+    const inProgress = dayTickets.filter((t) => t.status === 'in_progress').length;
+    const aiRouted = dayTickets.filter((t) => t.aiRouted).length;
+    return { day: label, open, resolved, inProgress, aiRouted };
+  });
 };
 
-// Generate category distribution data
 const generateCategoryData = (tickets) => {
-  const categories = ['Network', 'Hardware', 'Software', 'Email', 'VPN', 'Password'];
-  return categories.map(category => ({
-    name: category,
-    value: Math.floor(Math.random() * 30) + 10,
-    fill: `hsl(${Math.floor(Math.random() * 360)}, 70%, 50%)`,
-  }));
+  const counts = tickets.reduce((acc, t) => {
+    const key = (t.category || 'Other');
+    acc[key] = (acc[key] || 0) + 1;
+    return acc;
+  }, {});
+  const keys = Object.keys(counts);
+  return keys.map((name, idx) => ({ name, value: counts[name], fill: `hsl(${(idx * 67) % 360}, 70%, 50%)` }));
 };
 
 // Generate priority distribution data
@@ -133,11 +143,20 @@ export default function ITDashboard() {
   const priorityData = generatePriorityData(tickets);
   const performanceData = generatePerformanceData();
 
-  // Predictive alerts
-  const alerts = [
-    { type: "warning", message: "High volume expected tomorrow (+25%)", icon: TrendingUp },
-    { type: "critical", message: "SLA risk: 3 tickets approaching deadline", icon: AlertTriangle },
-  ];
+  const alerts = (() => {
+    const list = [];
+    if (openTickets > Math.max(10, Math.round(tickets.length * 0.5))) {
+      list.push({ type: "warning", message: `High open volume (${openTickets})`, icon: TrendingUp });
+    }
+    const slaRisk = tickets.filter((t) => t.status === 'open' || t.status === 'in_progress').filter((t) => {
+      const created = t.createdAt ? new Date(t.createdAt).getTime() : 0;
+      return created && (Date.now() - created) > 24 * 60 * 60 * 1000;
+    }).length;
+    if (slaRisk > 0) {
+      list.push({ type: "critical", message: `SLA risk: ${slaRisk} tickets >24h`, icon: AlertTriangle });
+    }
+    return list;
+  })();
 
   const getSourceColor = (source) => {
     switch (source) {

@@ -3,7 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { Link } from "react-router-dom";
 import { TicketCheck, Clock, CheckCircle, Bot, Database } from "lucide-react";
 import { useEffect, useState } from "react";
-import { getTickets } from "@/lib/api";
+import { getTickets, ingestGlpi } from "@/lib/api";
 import { Ticket } from "@/types";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -15,6 +15,8 @@ export default function Dashboard() {
 
   useEffect(() => {
     loadTickets();
+    const id = setInterval(loadTickets, 60000);
+    return () => clearInterval(id);
   }, []);
 
   const loadTickets = async () => {
@@ -138,6 +140,16 @@ export default function Dashboard() {
                 <SelectItem value="Manual">Manual</SelectItem>
               </SelectContent>
             </Select>
+            <button
+              className="text-primary hover:underline text-sm"
+              onClick={async () => {
+                setLoading(true);
+                await ingestGlpi();
+                await loadTickets();
+              }}
+            >
+              Refresh (GLPI)
+            </button>
             <Link to="/my-tickets">
               <button className="text-primary hover:underline text-sm">
                 View All Tickets

@@ -1,4 +1,5 @@
-const { glpi, solman, imap } = require('../config/env');
+const { glpi, solman, imap, mysql: mysqlCfg } = require('../config/env');
+const mysql = require('mysql2/promise');
 
 // Optional dynamic import for fetch if Node < 18
 const nodeFetch = (...args) => import('node-fetch').then(({ default: f }) => f(...args));
@@ -33,6 +34,38 @@ async function glpiGetCounts() {
     };
   } catch (e) {
     console.warn('GLPI fetch error:', e.message);
+    return null;
+  }
+}
+
+async function glpiGetCountsMysql() {
+  try {
+    const conn = await mysql.createConnection({
+      host: mysqlCfg.host,
+      port: mysqlCfg.port,
+      user: mysqlCfg.user,
+      password: mysqlCfg.pass,
+      database: mysqlCfg.db,
+    });
+    const [rows] = await conn.execute(
+      'SELECT COUNT(*) AS total, SUM(status=1) AS open_cnt, SUM(status=2) AS inprog_cnt, SUM(status=4) AS resolved_cnt FROM glpi_tickets',
+    );
+    await conn.end();
+    const r = rows?.[0] || { total: 0, open_cnt: 0, inprog_cnt: 0, resolved_cnt: 0 };
+    const now = new Date();
+    const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    return {
+      name: 'GLPI',
+      new: Number(r.open_cnt || 0),
+      open: Number(r.open_cnt || 0) + Number(r.inprog_cnt || 0),
+      resolved: Number(r.resolved_cnt || 0),
+      queue: Math.max(0, Number(r.open_cnt || 0) - Number(r.resolved_cnt || 0)),
+      successes: Number(r.total || 0),
+      failures: 0,
+      status: 'online',
+      lastSync: `Today ${hhmm}`,
+    };
+  } catch (e) {
     return null;
   }
 }
@@ -96,4 +129,4 @@ async function emailGetCounts() {
   }
 }
 
-module.exports = { glpiGetCounts, solmanGetCounts, emailGetCounts };
+module.exports = { glpiGetCounts, glpiGetCountsMysql, solmanGetCounts, emailGetCounts };
