@@ -9,11 +9,13 @@ import Dashboard from "./pages/Dashboard";
 import CreateTicket from "./pages/CreateTicket";
 import MyTickets from "./pages/MyTickets";
 import KnowledgeBase from "./pages/KnowledgeBase";
+import KnowledgeArticle from "./pages/KnowledgeArticle";
 import Settings from "./pages/Settings";
 import NotFound from "./pages/NotFound";
 import EmployeeDashboard from "./pages/EmployeeDashboard";
 import ITDashboard from "./pages/ITDashboard";
 import Manage from "./pages/Manage";
+import KBManage from "./pages/KBManage";
 import Analytics from "./pages/Analytics";
 import { RoleGuard } from "./components/RoleGuard";
 import IngestionDashboard from "./pages/IngestionDashboard";
@@ -55,6 +57,14 @@ const App = () => (
               }
             />
             <Route
+              path="kb-manage"
+              element={
+                <RoleGuard allow={["it"]}>
+                  <KBManage />
+                </RoleGuard>
+              }
+            />
+            <Route
               path="ingestion"
               element={
                 <RoleGuard allow={["it"]}>
@@ -73,6 +83,7 @@ const App = () => (
             />
             <Route path="my-tickets" element={<MyTickets />} />
             <Route path="knowledge-base" element={<KnowledgeBase />} />
+            <Route path="knowledge-base/:id" element={<KnowledgeArticle />} />
             <Route path="settings" element={<Settings />} />
           </Route>
           <Route path="*" element={<NotFound />} />

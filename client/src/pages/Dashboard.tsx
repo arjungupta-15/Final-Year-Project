@@ -3,30 +3,28 @@ import { Badge } from "@/components/ui/badge";
 import { Link } from "react-router-dom";
 import { TicketCheck, Clock, CheckCircle, Bot, Database } from "lucide-react";
 import { useEffect, useState } from "react";
-import { getTickets, ingestGlpi } from "@/lib/api";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { getTickets, ingestGlpi, updateTicket } from "@/lib/api";
 import { Ticket } from "@/types";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export default function Dashboard() {
-  const [tickets, setTickets] = useState<Ticket[]>([]);
   const [sourceFilter, setSourceFilter] = useState<string>("all");
-  const [loading, setLoading] = useState(true);
-
+  const queryClient = useQueryClient();
+  const { data: ticketsData, isLoading } = useQuery({
+    queryKey: ["tickets", "dashboard"],
+    queryFn: () => getTickets(),
+  });
+  const tickets = ticketsData || [];
   useEffect(() => {
-    loadTickets();
-    const id = setInterval(loadTickets, 60000);
-    return () => clearInterval(id);
-  }, []);
-
-  const loadTickets = async () => {
-    try {
-      const data = await getTickets();
-      setTickets(data);
-    } finally {
-      setLoading(false);
-    }
-  };
+    const id = setInterval(() => {
+      queryClient.invalidateQueries({ predicate: (q) => Array.isArray(q.queryKey) && q.queryKey[0] === 'tickets' });
+    }, 60000);
+    const handler = () => queryClient.invalidateQueries({ predicate: (q) => Array.isArray(q.queryKey) && q.queryKey[0] === 'tickets' });
+    window.addEventListener('tickets-updated', handler as any);
+    return () => { clearInterval(id); window.removeEventListener('tickets-updated', handler as any); };
+  }, [queryClient]);
 
   const filteredTickets = sourceFilter === "all" 
     ? tickets 
@@ -143,9 +141,8 @@ export default function Dashboard() {
             <button
               className="text-primary hover:underline text-sm"
               onClick={async () => {
-                setLoading(true);
                 await ingestGlpi();
-                await loadTickets();
+                queryClient.invalidateQueries({ predicate: (q) => Array.isArray(q.queryKey) && q.queryKey[0] === 'tickets' });
               }}
             >
               Refresh (GLPI)
@@ -158,7 +155,7 @@ export default function Dashboard() {
           </div>
         </div>
 
-        {loading ? (
+        {isLoading ? (
           <div className="text-center py-8 text-muted-foreground">Loading tickets...</div>
         ) : (
           <div className="rounded-md border">
@@ -172,6 +169,7 @@ export default function Dashboard() {
                   <TableHead>Priority</TableHead>
                   <TableHead>Team</TableHead>
                   <TableHead>Created</TableHead>
+                  <TableHead>Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -205,6 +203,28 @@ export default function Dashboard() {
                     <TableCell className="text-sm">{ticket.assignedTeam}</TableCell>
                     <TableCell className="text-sm text-muted-foreground">
                       {new Date(ticket.createdAt).toLocaleDateString()}
+                    </TableCell>
+                    <TableCell>
+                      <Select
+                        value={ticket.status}
+                        onValueChange={async (val) => {
+                          const updated = await updateTicket(ticket.id, { status: val as any });
+                          if (updated) {
+                            queryClient.invalidateQueries({ predicate: (q) => Array.isArray(q.queryKey) && q.queryKey[0] === 'tickets' });
+                            window.dispatchEvent(new CustomEvent('tickets-updated'));
+                          }
+                        }}
+                      >
+                        <SelectTrigger className="w-[160px]">
+                          <SelectValue placeholder="Status" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="open">Open</SelectItem>
+                          <SelectItem value="in_progress">In Progress</SelectItem>
+                          <SelectItem value="resolved">Resolved</SelectItem>
+                          <SelectItem value="closed">Closed</SelectItem>
+                        </SelectContent>
+                      </Select>
                     </TableCell>
                   </TableRow>
                 ))}

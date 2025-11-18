@@ -257,8 +257,40 @@ export const classifyTicket = async (description: string): Promise<{ category: T
 };
 
 export const getKBArticles = async (): Promise<KBArticle[]> => {
-  await delay(400);
-  return [...mockKBArticles];
+  try {
+    const res = await fetch('http://localhost:3001/api/kb');
+    if (res.ok) return await res.json();
+    throw new Error('fallback');
+  } catch {
+    await delay(400);
+    return [...mockKBArticles];
+  }
+};
+
+export const getKBArticleById = async (id: string): Promise<KBArticle | null> => {
+  try {
+    const res = await fetch(`http://localhost:3001/api/kb/${id}`);
+    if (res.ok) return await res.json();
+    throw new Error('fallback');
+  } catch {
+    await delay(300);
+    return mockKBArticles.find(a => a.id === id) || null;
+  }
+};
+
+export const createKBArticle = async (payload: { title: string; description: string; category: string; tags: string[]; steps: string[]; trending?: boolean }): Promise<KBArticle | null> => {
+  try {
+    const res = await fetch('http://localhost:3001/api/kb', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return (data?.article as KBArticle) || null;
+  } catch {
+    return null;
+  }
 };
 
 // ---------------- Ingestion: connectors, summary, sync logs, alerts ----------------
@@ -424,6 +456,36 @@ export const updateTicket = async (id: string, patch: Partial<Ticket>): Promise<
   }
 };
 
+export const deleteTicket = async (id: string): Promise<boolean> => {
+  try {
+    const res = await fetch(`http://localhost:3001/api/tickets/${id}`, { method: 'DELETE' });
+    return res.ok;
+  } catch {
+    return false;
+  }
+};
+
+export const createUnifiedTicket = async (payload: {
+  title: string;
+  description: string;
+  category: string;
+  priority: string;
+  userId?: string;
+}): Promise<Ticket | null> => {
+  try {
+    const res = await fetch('http://localhost:3001/api/tickets', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return (data?.ticket as Ticket) || null;
+  } catch {
+    return null;
+  }
+};
+
 import { retryWithBackoff } from '@/lib/utils';
 export const retryAlert = async (source: 'GLPI' | 'Solman' | 'Email'): Promise<{ success: boolean }> => {
   try {
@@ -503,7 +565,7 @@ export const sendChatMessage = async (message: string, history: ChatMessage[]): 
   };
 };
 
-const GRIDSEVA_API = (import.meta as any)?.env?.VITE_GRIDSEVA_API_URL || 'http://localhost:5000/api';
+const GRIDSEVA_API = (import.meta as any)?.env?.VITE_GRIDSEVA_API_URL || 'http://localhost:3001/api';
 const GRIDSEVA_AI = (import.meta as any)?.env?.VITE_GRIDSEVA_AI_URL || 'http://localhost:5001';
 
 export const sendGridsevaChat = async (message: string, sessionId: string): Promise<ChatMessage> => {
@@ -570,11 +632,11 @@ export const createGridsevaTicket = async (subject: string, description: string,
     const res = await fetch(`${GRIDSEVA_API}/tickets`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ subject, description, userId, userEmail }),
+      body: JSON.stringify({ title: subject, description, category: 'other', priority: 'medium', userId, source: 'Chatbot' }),
     });
     if (!res.ok) throw new Error('Failed');
     const data = await res.json();
-    return { success: true, ticketId: data?.ticket?.ticketId };
+    return { success: true, ticketId: data?.ticket?.id || data?.ticket?.ticketId };
   } catch {
     return { success: false };
   }

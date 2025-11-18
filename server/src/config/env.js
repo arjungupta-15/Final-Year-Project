@@ -1,7 +1,9 @@
-const corsOrigin = process.env.CORS_ORIGIN || 'http://localhost:8080';
+const corsOrigin = process.env.CORS_ORIGIN || 'http://localhost:5173';
+const corsOrigins = (process.env.CORS_ORIGIN || 'http://localhost:5173,http://localhost:5174,http://localhost:3000,http://localhost:3002').split(',');
 
 module.exports = {
   corsOrigin,
+  corsOrigins,
   glpi: {
     baseUrl: process.env.GLPI_BASE_URL,
     appToken: process.env.GLPI_APP_TOKEN,

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useAuthStore } from "@/store/auth";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -10,6 +11,7 @@ import { syncIngestion } from "@/lib/api";
 
 export default function Settings() {
   const { toast } = useToast();
+  const user = useAuthStore((s) => s.user);
   const [syncing, setSyncing] = useState(false);
   const [autoSync, setAutoSync] = useState(true);
 
@@ -60,11 +62,11 @@ export default function Settings() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="space-y-2">
               <Label htmlFor="name">Full Name</Label>
-              <Input id="name" defaultValue="John Doe" />
+              <Input id="name" defaultValue={user?.name || "Arjun Gupta"} />
             </div>
             <div className="space-y-2">
               <Label htmlFor="email">Email Address</Label>
-              <Input id="email" type="email" defaultValue="john.doe@company.com" />
+              <Input id="email" type="email" defaultValue={user?.email || "arjungupta12@gmail.com"} />
             </div>
           </div>
           <div className="space-y-2">
@@ -205,6 +207,28 @@ export default function Settings() {
               </p>
             </div>
             <Switch id="push-mentions" defaultChecked />
+          </div>
+        </div>
+      </Card>
+
+      {/* Integrations */}
+      <Card className="p-6">
+        <h2 className="text-xl font-bold mb-6 flex items-center gap-2">
+          <div className="w-8 h-8 bg-primary/10 rounded-lg flex items-center justify-center">
+            <Database className="w-4 h-4 text-primary" />
+          </div>
+          Integrations
+        </h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="space-y-2">
+            <Label>Twilio Console</Label>
+            <p className="text-sm text-muted-foreground">Manage SMS credentials and numbers</p>
+            <Button variant="default" onClick={() => window.open('https://console.twilio.com/', '_blank')}>Open Twilio Console</Button>
+          </div>
+          <div className="space-y-2">
+            <Label>SendGrid Console</Label>
+            <p className="text-sm text-muted-foreground">Create API keys for email sending</p>
+            <Button variant="default" onClick={() => window.open('https://app.sendgrid.com/settings/api_keys', '_blank')}>Open SendGrid Console</Button>
           </div>
         </div>
       </Card>

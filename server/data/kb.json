@@ -1,0 +1,166 @@
+{
+  "articles": [
+    {
+      "id": "KB-1763442720576",
+      "title": "server problem",
+      "description": "jhaahsh",
+      "category": "jhahjshjash",
+      "tags": [
+        "kjasajkasjk"
+      ],
+      "steps": [
+        "kjajksjasjsajkasjksaj"
+      ],
+      "views": 0,
+      "trending": false,
+      "createdAt": "2025-11-18T05:12:00.576Z",
+      "updatedAt": "2025-11-18T05:12:00.576Z"
+    },
+    {
+      "id": "KB-1763442491190",
+      "title": "Request Approved Software",
+      "description": "How to request and install approved software securely.",
+      "category": "software",
+      "tags": [
+        "software",
+        "install"
+      ],
+      "steps": [
+        "Open IT Portal",
+        "Search application",
+        "Submit request",
+        "Wait for approval",
+        "Install via Company Hub"
+      ],
+      "views": 0,
+      "trending": false,
+      "createdAt": "2025-11-18T05:08:11.190Z",
+      "updatedAt": "2025-11-18T05:08:11.190Z"
+    },
+    {
+      "id": "KB-1763442491081",
+      "title": "Printer Not Responding",
+      "description": "Resolve common printer issues and re-add device.",
+      "category": "hardware",
+      "tags": [
+        "printer",
+        "hardware"
+      ],
+      "steps": [
+        "Power cycle printer",
+        "Clear print queue",
+        "Reinstall driver",
+        "Add network printer",
+        "Test page"
+      ],
+      "views": 0,
+      "trending": false,
+      "createdAt": "2025-11-18T05:08:11.081Z",
+      "updatedAt": "2025-11-18T05:08:11.081Z"
+    },
+    {
+      "id": "KB-1763442491048",
+      "title": "Email Configuration (Outlook/Mobile)",
+      "description": "Add work email to Outlook and mobile devices.",
+      "category": "email",
+      "tags": [
+        "email",
+        "outlook",
+        "mobile"
+      ],
+      "steps": [
+        "Open mail settings",
+        "Add new account",
+        "Enter work email",
+        "Use company SSO",
+        "Sync folders"
+      ],
+      "views": 0,
+      "trending": false,
+      "createdAt": "2025-11-18T05:08:11.048Z",
+      "updatedAt": "2025-11-18T05:08:11.048Z"
+    },
+    {
+      "id": "KB-1763442491013",
+      "title": "WiFi/Network Troubleshooting",
+      "description": "Fix common connectivity issues on office/home network.",
+      "category": "network",
+      "tags": [
+        "network",
+        "wifi",
+        "connectivity"
+      ],
+      "steps": [
+        "Check cables/WiFi",
+        "Restart adapter",
+        "Flush DNS",
+        "Renew IP",
+        "Contact Network Team"
+      ],
+      "views": 0,
+      "trending": false,
+      "createdAt": "2025-11-18T05:08:11.013Z",
+      "updatedAt": "2025-11-18T05:08:11.013Z"
+    },
+    {
+      "id": "KB-1763442490984",
+      "title": "VPN Setup (Windows & Mac)",
+      "description": "Configure company VPN on Windows and macOS.",
+      "category": "vpn",
+      "tags": [
+        "vpn",
+        "remote",
+        "setup"
+      ],
+      "steps": [
+        "Install VPN client",
+        "Open configuration",
+        "Enter server address",
+        "Authenticate with SSO",
+        "Connect and verify"
+      ],
+      "views": 0,
+      "trending": true,
+      "createdAt": "2025-11-18T05:08:10.984Z",
+      "updatedAt": "2025-11-18T05:08:10.984Z"
+    },
+    {
+      "id": "KB-1763442490872",
+      "title": "Reset Password Guide",
+      "description": "Steps to reset your company account password.",
+      "category": "password",
+      "tags": [
+        "password",
+        "security",
+        "account"
+      ],
+      "steps": [
+        "Open login page",
+        "Click Forgot Password",
+        "Enter your email",
+        "Check the reset link",
+        "Set a new password"
+      ],
+      "views": 0,
+      "trending": true,
+      "createdAt": "2025-11-18T05:08:10.872Z",
+      "updatedAt": "2025-11-18T05:08:10.872Z"
+    },
+    {
+      "id": "KB-1763440435590",
+      "title": "adjasd",
+      "description": "kjasdjkdjkdas",
+      "category": "network",
+      "tags": [
+        "ahasjhsjha"
+      ],
+      "steps": [
+        "hahjshja"
+      ],
+      "views": 0,
+      "trending": false,
+      "createdAt": "2025-11-18T04:33:55.590Z",
+      "updatedAt": "2025-11-18T04:33:55.590Z"
+    }
+  ]
+}

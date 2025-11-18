@@ -1,7 +1,7 @@
 import React, {useState, useEffect, useRef} from 'react';
 import './App.css';
 
-const API = process.env.REACT_APP_API_URL || 'http://localhost:5000/api';
+const API = process.env.REACT_APP_API_URL || 'http://localhost:3001/api';
 
 function App() {
   const [msgs, setMsgs] = useState([]);
@@ -9,7 +9,7 @@ function App() {
   const [loading, setLoading] = useState(false);
   const [sessionId] = useState('session-' + Date.now());
   const [showForm, setShowForm] = useState(false);
-  const [ticket, setTicket] = useState({subject: '', description: '', userEmail: ''});
+  const [ticket, setTicket] = useState({subject: '', description: '', userEmail: '', userPhone: ''});
   const endRef = useRef(null);
 
   useEffect(() => {
@@ -63,17 +63,28 @@ function App() {
       const res = await fetch(`${API}/tickets`, {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({userId: 'user-' + Date.now(), ...ticket})
+        body: JSON.stringify({ title: ticket.subject, description: ticket.description, category: 'other', priority: 'medium', userId: 'user-' + Date.now(), userEmail: ticket.userEmail, userPhone: ticket.userPhone, source: 'Chatbot' })
       });
       const data = await res.json();
       
       if (data.success) {
         setMsgs(m => [...m, {
           role: 'bot',
-          content: `✅ Ticket created!\n🎫 ID: ${data.ticket.ticketId}\n👥 Team: ${data.ticket.assignedTeam} (${data.ticket.assignedLevel})`
+          content: `✅ Ticket created!\n🎫 ID: ${data.ticket.id}\n👥 Team: ${data.ticket.assignedTeam || 'IT Support'}`
         }]);
         setShowForm(false);
-        setTicket({subject: '', description: '', userEmail: ''});
+        setTicket({subject: '', description: '', userEmail: '', userPhone: ''});
+        window.dispatchEvent(new CustomEvent('tickets-updated'));
+        try {
+          const bc = new BroadcastChannel('helpdesk-events');
+          bc.postMessage('tickets-updated');
+          if (window.parent && typeof window.parent.postMessage === 'function') {
+            window.parent.postMessage({ type: 'tickets-updated' }, '*');
+          }
+          if (window.opener && typeof window.opener.postMessage === 'function') {
+            window.opener.postMessage({ type: 'tickets-updated' }, '*');
+          }
+        } catch {}
       }
     } catch (e) {
       alert('Failed');
@@ -113,6 +124,8 @@ function App() {
             <h3>Create Ticket</h3>
             <input placeholder="Email" value={ticket.userEmail} 
               onChange={e => setTicket({...ticket, userEmail: e.target.value})} />
+            <input placeholder="Phone (+countrycode)" value={ticket.userPhone}
+              onChange={e => setTicket({...ticket, userPhone: e.target.value})} />
             <input placeholder="Subject" value={ticket.subject}
               onChange={e => setTicket({...ticket, subject: e.target.value})} />
             <textarea placeholder="Description" value={ticket.description}

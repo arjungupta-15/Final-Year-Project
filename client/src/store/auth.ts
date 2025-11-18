@@ -5,6 +5,8 @@ type Role = "employee" | "it";
 type User = {
   id: string;
   role: Role;
+  name?: string;
+  email?: string;
 };
 
 type AuthState = {
@@ -23,7 +25,9 @@ export const useAuthStore = create<AuthState>((set) => ({
     else if (upper.startsWith("EMP-")) role = "employee";
     // Map demo user ids to existing mock dataset
     const mappedId = role === "employee" ? "user-1" : "it-admin";
-    set({ user: { id: mappedId, role } });
+    const name = id || (role === 'employee' ? 'Employee User' : 'IT Admin');
+    const email = role === 'employee' ? 'employee@company.com' : 'it.admin@company.com';
+    set({ user: { id: mappedId, role, name, email } });
   },
   logout: () => set({ user: null }),
 }));

@@ -25,7 +25,7 @@ export const ChatBot = () => {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [sessionId] = useState(() => `chat-${Date.now()}`);
-  const gridsevaFE = (import.meta.env && import.meta.env.VITE_GRIDSEVA_FE_URL) || "http://localhost:3000";
+  const gridsevaFE = (import.meta.env && import.meta.env.VITE_GRIDSEVA_FE_URL) || "http://localhost:3002";
 
   const handleSend = async () => {
     if (!input.trim() || loading) return;
@@ -53,6 +53,7 @@ export const ChatBot = () => {
           ? `✅ Ticket created: ${res.ticketId}. I've routed it to the right team.`
           : `❌ Couldn't create ticket right now. Please try again later.`;
         setMessages((prev) => [...prev, { id: Date.now(), text: msg, sender: "bot" }]);
+        if (res.success) window.dispatchEvent(new CustomEvent("tickets-updated"));
       })();
       return;
     }
@@ -71,7 +72,7 @@ export const ChatBot = () => {
     <>
       {/* Chat Widget Button */}
       <Button
-        onClick={() => window.open((import.meta.env && import.meta.env.VITE_GRIDSEVA_FE_URL) || "http://localhost:3000", "_blank")}
+        onClick={() => window.open(((import.meta.env && import.meta.env.VITE_GRIDSEVA_FE_URL) || "http://localhost:3002"), "_blank")}
         className="fixed bottom-6 right-6 h-14 w-14 rounded-full shadow-lg hover:shadow-xl transition-all z-50"
         size="icon"
       >

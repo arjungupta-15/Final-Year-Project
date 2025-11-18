@@ -20,8 +20,12 @@ import {
 } from "@/components/ui/table";
 import { Search, Filter, Bot } from "lucide-react";
 import { getTickets } from "@/lib/api";
+import { useAuthStore } from "@/store/auth";
 
 export default function MyTickets() {
+  const user = useAuthStore((s) => s.user);
+  const role = user?.role || 'employee';
+  const userId = user?.id;
   const [statusFilter, setStatusFilter] = useState("all");
   const [priorityFilter, setPriorityFilter] = useState("all");
   const [tickets, setTickets] = useState([]);
@@ -30,14 +34,17 @@ export default function MyTickets() {
   useEffect(() => {
     const load = async () => {
       try {
-        const data = await getTickets();
+        const data = await getTickets({ role, userId });
         setTickets(data);
       } finally {
         setLoading(false);
       }
     };
     load();
-  }, []);
+    const handler = () => load();
+    window.addEventListener('tickets-updated', handler);
+    return () => window.removeEventListener('tickets-updated', handler);
+  }, [role, userId]);
 
 const getPriorityColor = (priority) => {
   const colors = {

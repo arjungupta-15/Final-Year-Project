@@ -14,20 +14,25 @@ import {
 } from "@/components/ui/select";
 import { Upload, Ticket } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { createUnifiedTicket } from "@/lib/api";
+import { useAuthStore } from "@/store/auth";
 
 export default function CreateTicket() {
   const navigate = useNavigate();
   const { toast } = useToast();
+  const user = useAuthStore((s) => s.user);
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState("");
   const [priority, setPriority] = useState("");
   const [description, setDescription] = useState("");
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    const payload = { title, description, category: category === 'others' ? 'other' : category, priority, userId: user?.id };
+    const ticket = await createUnifiedTicket(payload);
     toast({
-      title: "Ticket Created Successfully",
-      description: "Your ticket has been submitted and will be reviewed shortly.",
+      title: ticket ? "Ticket Created Successfully" : "Ticket Creation Failed",
+      description: ticket ? "Your ticket has been submitted and will be reviewed shortly." : "Please try again later.",
     });
     navigate("/my-tickets");
   };

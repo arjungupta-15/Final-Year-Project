@@ -2,57 +2,11 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Search, BookOpen, ArrowRight } from "lucide-react";
-
-const articles = [
-  {
-    id: 1,
-    title: "How to Reset Your Password",
-    description: "Step-by-step guide to reset your account password securely.",
-    category: "Password",
-    tags: ["password", "security", "account"],
-    views: 1234,
-  },
-  {
-    id: 2,
-    title: "VPN Setup Guide",
-    description: "Complete instructions for setting up VPN on Windows and Mac.",
-    category: "VPN",
-    tags: ["vpn", "network", "setup"],
-    views: 856,
-  },
-  {
-    id: 3,
-    title: "Network Troubleshooting",
-    description: "Common network issues and how to resolve them quickly.",
-    category: "Network",
-    tags: ["network", "troubleshooting", "connectivity"],
-    views: 642,
-  },
-  {
-    id: 4,
-    title: "Software Installation Request",
-    description: "How to request and install approved software on company devices.",
-    category: "Software",
-    tags: ["software", "installation", "apps"],
-    views: 521,
-  },
-  {
-    id: 5,
-    title: "Hardware Replacement Process",
-    description: "Guidelines for requesting hardware repairs or replacements.",
-    category: "Hardware",
-    tags: ["hardware", "replacement", "devices"],
-    views: 438,
-  },
-  {
-    id: 6,
-    title: "Email Configuration",
-    description: "Set up your work email on mobile and desktop devices.",
-    category: "Email",
-    tags: ["email", "configuration", "setup"],
-    views: 912,
-  },
-];
+import { useEffect, useState } from "react";
+import { getKBArticles } from "@/lib/api";
+import { useNavigate } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+import { useAuthStore } from "@/store/auth";
 
 const categoryColors = {
   Password: "bg-primary/10 text-primary border-primary/20",
@@ -64,23 +18,44 @@ const categoryColors = {
 };
 
 export default function KnowledgeBase() {
+  const [articles, setArticles] = useState([]);
+  const [query, setQuery] = useState("");
+  const navigate = useNavigate();
+  const user = useAuthStore((s) => s.user);
+
+  useEffect(() => {
+    getKBArticles().then(setArticles);
+  }, []);
+
+  const filtered = (articles || []).filter((a) => {
+    const q = query.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      String(a.title || "").toLowerCase().includes(q) ||
+      String(a.description || "").toLowerCase().includes(q) ||
+      (Array.isArray(a.tags) && a.tags.some((t) => String(t).toLowerCase().includes(q)))
+    );
+  });
+
   return (
     <div className="space-y-6 animate-fade-in">
-      <div>
-        <h1 className="text-3xl font-bold text-foreground mb-2">Knowledge Base</h1>
-        <p className="text-muted-foreground">
-          Find answers to common questions and learn how to resolve issues.
-        </p>
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-bold text-foreground mb-2">Knowledge Base</h1>
+          <p className="text-muted-foreground">
+            Find answers to common questions and learn how to resolve issues.
+          </p>
+        </div>
+        {user?.role === "it" && (
+          <Button onClick={() => navigate('/kb-manage')}>Add Article</Button>
+        )}
       </div>
 
       {/* Search */}
       <Card className="p-6">
         <div className="relative">
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
-          <Input
-            placeholder="Search articles, guides, and solutions..."
-            className="pl-12 h-14 text-base"
-          />
+          <Input placeholder="Search articles, guides, and solutions..." className="pl-12 h-14 text-base" value={query} onChange={(e) => setQuery(e.target.value)} />
         </div>
       </Card>
 
@@ -100,10 +75,11 @@ export default function KnowledgeBase() {
 
       {/* Articles Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {articles.map((article) => (
+        {filtered.map((article) => (
           <Card
             key={article.id}
             className="p-6 hover:shadow-lg transition-all cursor-pointer group"
+            onClick={() => navigate(`/knowledge-base/${article.id}`)}
           >
             <div className="flex items-start justify-between mb-4">
               <div className="w-12 h-12 bg-primary/10 rounded-lg flex items-center justify-center">
@@ -139,7 +115,7 @@ export default function KnowledgeBase() {
             </div>
 
             <div className="mt-4 text-xs text-muted-foreground">
-              {article.views} views
+              {(article.views || 0)} views
             </div>
           </Card>
         ))}

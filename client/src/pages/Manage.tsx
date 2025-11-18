@@ -203,44 +203,12 @@ export default function Manage() {
                     </div>
                   </div>
                   <div className="flex flex-col gap-2 ml-4">
-                    {ticket.status === "open" && (
-                      <>
-                        <Button 
-                          size="sm" 
-                          onClick={() => updateTicketStatus(ticket.id, "in_progress")}
-                          className="w-40"
-                        >
-                          Accept & Start
-                        </Button>
-                        <Button 
-                          size="sm" 
-                          variant="outline"
-                          onClick={() => updateTicketStatus(ticket.id, "open")}
-                          className="w-40"
-                        >
-                          Request Review
-                        </Button>
-                      </>
-                    )}
-                    {ticket.status === "in_progress" && (
-                      <>
-                        <Button 
-                          size="sm" 
-                          onClick={() => updateTicketStatus(ticket.id, "resolved")}
-                          className="w-40 bg-green-600 hover:bg-green-700"
-                        >
-                          Mark Resolved
-                        </Button>
-                        <Button 
-                          size="sm" 
-                          variant="outline"
-                          onClick={() => updateTicketStatus(ticket.id, "open")}
-                          className="w-40"
-                        >
-                          Back to Queue
-                        </Button>
-                      </>
-                    )}
+                    <div className="grid grid-cols-2 gap-2 w-64">
+                      <Button size="sm" variant={ticket.status === 'open' ? 'default' : 'outline'} onClick={() => updateTicketStatus(ticket.id, 'open')}>Open</Button>
+                      <Button size="sm" variant={ticket.status === 'in_progress' ? 'default' : 'outline'} onClick={() => updateTicketStatus(ticket.id, 'in_progress')}>In Progress</Button>
+                      <Button size="sm" variant={ticket.status === 'resolved' ? 'default' : 'outline'} onClick={() => updateTicketStatus(ticket.id, 'resolved')}>Resolved</Button>
+                      <Button size="sm" variant={ticket.status === 'closed' ? 'default' : 'outline'} onClick={() => updateTicketStatus(ticket.id, 'closed')}>Closed</Button>
+                    </div>
                   </div>
                 </div>
               </Card>
